@@ -1,26 +1,26 @@
 class Libravdbd < Formula
   desc "Local LibraVDB daemon for the OpenClaw memory plugin"
   homepage "https://github.com/xDarkicex/homebrew-openclaw-libravdb-memory"
-  version "1.9.37-beta.6"
+  version "1.9.37"
   license "Proprietary"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/xDarkicex/homebrew-openclaw-libravdb-memory/releases/download/v#{version}/libravdbd-darwin-arm64"
-      sha256 "cea48f1f6499604c6441daa1493c1f9fe51d90123322cdeebbeb163fd097bd74"
+      sha256 "fcfb4bf526b3d0fc7da3a07d6cc4b9ad249401fdcc33611e9bc3508409f4cea4"
     else
       url "https://github.com/xDarkicex/homebrew-openclaw-libravdb-memory/releases/download/v#{version}/libravdbd-darwin-amd64"
-      sha256 "e53d6d9c8969adf4ae86a9cb1bfd9aa972737cb84aa6caee5d3e56bac0a1aa49"
+      sha256 "bcc7da91ed0693b172cd5d3863d19233bc406895aeb42ba9e936bcb750d80574"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
       url "https://github.com/xDarkicex/homebrew-openclaw-libravdb-memory/releases/download/v#{version}/libravdbd-linux-arm64"
-      sha256 "55955a4b9c515652fa14735554d7481ad34426d9bf73831bfbecf2031dfa7ff3"
+      sha256 "70d0ba741dc82b4b7fef9c0dd0f37629e3dd14127dcac55cffe50c20bc13c31f"
     else
       url "https://github.com/xDarkicex/homebrew-openclaw-libravdb-memory/releases/download/v#{version}/libravdbd-linux-amd64"
-      sha256 "99f385ae79264e5e302577af78860de5c3ba4b00caeef25031de2211e1fd24c7"
+      sha256 "24bad251faae02f26b5e765fbfd8fea4c6d1ed96b8950a3a91181fae3f3c3edb"
     end
   end
 
@@ -104,8 +104,8 @@ class Libravdbd < Formula
   end
 
   resource "provision" do
-    url "https://github.com/xDarkicex/homebrew-openclaw-libravdb-memory/releases/download/v1.9.37-beta.6/provision.sh"
-    sha256 "ef33815ed9f072a9a054f1126e48853fee7f93e2d77b448f358aa940e94068e9"
+    url "https://github.com/xDarkicex/homebrew-openclaw-libravdb-memory/releases/download/v1.9.37/provision.sh"
+    sha256 "89a6ced1dfb92eeab2377a0b613bf1c27a780d2632b7cab9a181efc1ac0a5150"
   end
 
   resource "cognitive-scanner-model" do
