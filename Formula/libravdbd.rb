@@ -61,7 +61,7 @@ class Libravdbd < Formula
     else
       resource "llama.cpp" do
         url "https://github.com/ggml-org/llama.cpp/releases/download/b6862/llama-b6862-bin-macos-x64.zip"
-        sha256 "c026b27e85748805370d040776bd37c223a3f5a2e6f43e4beee005df8c5f5904"
+        sha256 "331e93617b6185824456101dcccf370c61c35f8fe601b7465a324198195cceb4"
       end
     end
   elsif OS.linux?
@@ -73,7 +73,7 @@ class Libravdbd < Formula
     else
       resource "llama.cpp" do
         url "https://github.com/ggml-org/llama.cpp/releases/download/b6862/llama-b6862-bin-ubuntu-x64.zip"
-        sha256 "39bdf1c5d0cc133b9b47e5b15bca7e8ce25176b6de1e3a650d53531b268f7739"
+        sha256 "3f39d87e7b51e8e2932e8f807540c9d1fb32519417422c4ee424513ec74bd523"
       end
     end
   end
@@ -102,7 +102,6 @@ class Libravdbd < Formula
     url "https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q8_0.gguf"
     sha256 "3e24342164b3d94991ba9692fdc0dd08e3fd7362e0aacc396a9a5c54a544c3b7"
   end
-
 
   resource "provision" do
     url "https://github.com/xDarkicex/homebrew-openclaw-libravdb-memory/releases/download/v1.9.37-beta.6/provision.sh"
@@ -167,10 +166,10 @@ class Libravdbd < Formula
       # The llama.cpp zips contain multiple .dylib/.so files.
       # Copy ALL of them so libllama.dylib is not missed.
       target_platform = if OS.mac?
-                          Hardware::CPU.arm? ? "darwin-arm64" : "darwin-amd64"
-                        else
-                          Hardware::CPU.arm? ? "linux-arm64" : "linux-amd64"
-                        end
+        Hardware::CPU.arm? ? "darwin-arm64" : "darwin-amd64"
+      else
+        Hardware::CPU.arm? ? "linux-arm64" : "linux-amd64"
+      end
       target_lib_dir = llama_dir/"llama-#{target_platform}/lib"
       target_lib_dir.mkpath
       Dir["**/*.dylib", "**/*.so"].each do |lib_file|
@@ -189,9 +188,9 @@ class Libravdbd < Formula
     chmod 0755, libexec/"provision.sh"
   end
 
-  def post_install
-    (var/"libravdbd").mkpath
-    (var/"libravdbd/run").mkpath
+  post_install_steps do
+    mkdir_p "libravdbd", base: :var
+    mkdir_p "libravdbd/run", base: :var
   end
 
   def caveats
@@ -210,6 +209,15 @@ class Libravdbd < Formula
       To re-provision or repair assets manually:
 
         #{libexec}/provision.sh --target #{prefix}/models
+
+      The required cognitive scanner model (about 488 MiB) is installed at:
+
+        #{opt_prefix}/models/cognitive/cognitive_scanner.bin
+
+      The Homebrew service configures this path automatically. When launching
+      libravdbd under another supervisor, set LIBRAVDB_COGNITIVE_SCANNER_MODEL
+      to that path. Homebrew verifies the model checksum during install and
+      upgrade; the daemon does not download it at runtime.
 
       Data directory:   #{var}/libravdbd
       Database file:    #{var}/libravdbd/data.libravdb
@@ -237,20 +245,31 @@ class Libravdbd < Formula
     JSON
   end
 
-
   service do
     run [opt_bin/"libravdbd", "serve"]
     target_platform = if OS.mac?
-                        Hardware::CPU.arm? ? "darwin-arm64" : "darwin-amd64"
-                      else
-                        Hardware::CPU.arm? ? "linux-arm64" : "linux-amd64"
-                      end
+      Hardware::CPU.arm? ? "darwin-arm64" : "darwin-amd64"
+    else
+      Hardware::CPU.arm? ? "linux-arm64" : "linux-amd64"
+    end
     llama_lib_ext = OS.mac? ? "dylib" : "so"
-    environment_variables LIBRAVDB_GRPC_ENDPOINT: "unix:#{var}/libravdbd/run/libravdb.sock",
-                          LIBRAVDB_DB_PATH: "#{var}/libravdbd/data.libravdb",
-                          LIBRAVDB_EMBEDDING_BACKEND: "gguf",
-                          LIBRAVDB_ONNX_RUNTIME: (OS.mac? ? "#{opt_prefix}/models/onnxruntime/lib/libonnxruntime.dylib" : "#{opt_prefix}/models/onnxruntime/lib/libonnxruntime.so"),
-                          LIBRAVDB_LLAMA_LIB: "#{opt_prefix}/models/llama/llama-#{target_platform}/lib/libllama.#{llama_lib_ext}"
+    llama_lib = "#{opt_prefix}/models/llama/llama-#{target_platform}/lib/libllama.#{llama_lib_ext}"
+    onnx_runtime = if OS.mac?
+      "#{opt_prefix}/models/onnxruntime/lib/libonnxruntime.dylib"
+    else
+      "#{opt_prefix}/models/onnxruntime/lib/libonnxruntime.so"
+    end
+    # The embedding backend also opens libllama by its bare filename.
+    loader_path = OS.mac? ? :DYLD_LIBRARY_PATH : :LD_LIBRARY_PATH
+    environment_variables(
+      LIBRAVDB_GRPC_ENDPOINT:           "unix:#{var}/libravdbd/run/libravdb.sock",
+      LIBRAVDB_DB_PATH:                 "#{var}/libravdbd/data.libravdb",
+      LIBRAVDB_EMBEDDING_BACKEND:       "gguf",
+      LIBRAVDB_ONNX_RUNTIME:            onnx_runtime,
+      LIBRAVDB_LLAMA_LIB:               llama_lib,
+      LIBRAVDB_COGNITIVE_SCANNER_MODEL: "#{opt_prefix}/models/cognitive/cognitive_scanner.bin",
+      **{ loader_path => File.dirname(llama_lib) },
+    )
     keep_alive true
     working_dir var/"libravdbd"
     log_path var/"log/libravdbd.log"
@@ -258,6 +277,19 @@ class Libravdbd < Formula
   end
 
   test do
+    scanner_model = prefix/"models/cognitive/cognitive_scanner.bin"
+    assert_path_exists scanner_model
+    assert_equal "f84f77a0dd19c2d8a118a226a08c78735141aa7567c14c2d9d55cd14eb3de2a4", scanner_model.sha256
+    scanner_path = opt_prefix/"models/cognitive/cognitive_scanner.bin"
+    unit = service.to_systemd_unit
+    assert_includes unit, "LIBRAVDB_COGNITIVE_SCANNER_MODEL=#{scanner_path}"
+    assert_includes unit, "LIBRAVDB_EMBEDDING_BACKEND=gguf"
+    loader_path = OS.mac? ? :DYLD_LIBRARY_PATH : :LD_LIBRARY_PATH
+    assert_includes unit, "#{loader_path}=#{opt_prefix}/models/llama/llama-"
+    if OS.mac?
+      assert_includes service.to_plist, "<key>LIBRAVDB_COGNITIVE_SCANNER_MODEL</key>"
+      assert_includes service.to_plist, "<string>#{scanner_path}</string>"
+    end
     assert_match "libravdbd", shell_output("#{bin}/libravdbd version")
   end
 end
